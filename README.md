@@ -1,0 +1,178 @@
+# Procurement-Infra - Đóng gói và triển khai bằng Docker (Ubuntu 26.04)
+
+Bộ này chạy toàn bộ hệ thống eProcurement HSC trên một máy chủ ảo (VM) Ubuntu 26.04 do ITD cấp, bằng Docker Engine + Compose plugin. Không dùng Docker Desktop.
+
+> **Trạng thái:** Backend (Node.js, JavaScript) và Frontend (ReactJS, JavaScript) đã có mã cho đăng nhập và quản lý ngân sách (M0 tối thiểu + M1). Công cụ migration là runner SQL tự viết (`node src/migrate.js`).
+> **Chưa kiểm thử:** toàn bộ mã và các file Docker này chưa từng được build hay chạy (máy phát triển không có Node/Docker). Lần build đầu trên VM Dev có thể gặp lỗi biên dịch hoặc cấu hình cần sửa nhỏ. Hãy gửi lại log nếu có lỗi.
+
+## 1. Kiến trúc
+
+```
+Người dùng -> Nginx (80/443)
+               |- /api/    -> api (Node.js, cổng 8080 nội bộ)
+               |- /admin/  -> web-admin (React, Cổng D)
+               |- /        -> web-user  (React, Cổng A)
+api -> postgres (5432), redis (6379), minio (9000)   [mạng nội bộ, không mở ra ngoài]
+```
+
+Chỉ Nginx mở cổng ra ngoài. PostgreSQL, Redis, MinIO không publish port.
+
+## 2. Cấu trúc thư mục trên VM
+
+Ba repo phải nằm cạnh nhau (Dockerfile dùng đường dẫn `../Procurement-Infra/...`):
+
+```
+/opt/procurement/
+  Procurement-Backend/      mã Backend (đúng tag)
+  Procurement-Frontend/     mã Frontend (đúng tag)
+  Procurement-Infra/        thư mục này
+  releases/                 nơi để file .tar.gz mang lên
+  data/                     dữ liệu Prod (postgres, redis, minio)
+```
+
+**Cấu trúc mã khớp với Dockerfile:**
+- Backend: chạy trực tiếp `node src/server.js` (không có bước build), cổng 8080, `GET /health`. Chưa có `package-lock.json` nên Dockerfile dùng `npm install`; nên tạo lock file khi có Node để build lặp lại được.
+- Frontend: workspace npm ở gốc, `apps/user` và `apps/admin` (Vite). Base path đọc từ `VITE_BASE_PATH` (admin chạy dưới `/admin/`, hiện chỉ là trang giữ chỗ).
+
+## 3. Việc cần làm với ITD trước (xem thêm `.claude/skills/deploy-workflow.md`)
+
+Hỏi ITD và ghi lại: tài khoản deploy (có trong nhóm `docker` không), ai cài Docker Engine + Compose, VM có ra được Docker Hub và GitHub không, hostname, chứng chỉ TLS (CA nội bộ), cổng firewall, VM này chỉ cho Dev hay dùng chung Prod. Không tự đặt hostname, tài khoản, cổng. Không tự sửa firewall, sshd, chứng chỉ khi ITD chưa đồng ý.
+
+## 4. Chuẩn bị VM
+
+### 4.1 Docker Engine + Compose plugin
+Kiểm tra trước, nếu ITD đã cài thì bỏ qua 4.2:
+```bash
+docker --version
+docker compose version     # cần Compose v2.24 trở lên (file prod dùng !override)
+```
+
+### 4.2 Cài Docker (chỉ khi ITD cho phép)
+Làm theo hướng dẫn chính thức "Install Docker Engine on Ubuntu" tại docs.docker.com, mục dùng apt repository. Sau đó:
+```bash
+sudo usermod -aG docker "$USER"    # đăng xuất, đăng nhập lại
+docker run --rm hello-world
+```
+Nếu VM không ra được Docker Hub, nhờ ITD cấp registry nội bộ hoặc dùng mục 8.
+
+## 5. Đưa mã lên VM (repo chưa push GitHub - Q-10)
+
+Trên máy local, đã gắn tag (Backend và Frontend cùng phiên bản):
+```bash
+git tag v0.1.0-rc.1
+git archive --format=tar.gz --prefix=Procurement-Backend-v0.1.0-rc.1/ -o Procurement-Backend-v0.1.0-rc.1.tar.gz v0.1.0-rc.1
+sha256sum Procurement-Backend-v0.1.0-rc.1.tar.gz
+scp Procurement-Backend-v0.1.0-rc.1.tar.gz <user>@<host>:/opt/procurement/releases/
+```
+Làm tương tự cho Frontend và Infra. Trên VM:
+```bash
+cd /opt/procurement
+sha256sum releases/Procurement-Backend-v0.1.0-rc.1.tar.gz     # so với giá trị local
+bash Procurement-Infra/scripts/unpack-release.sh releases/Procurement-Backend-v0.1.0-rc.1.tar.gz Procurement-Backend
+bash Procurement-Infra/scripts/unpack-release.sh releases/Procurement-Frontend-v0.1.0-rc.1.tar.gz Procurement-Frontend
+```
+(Lần đầu, giải nén Infra bằng `tar -xzf` rồi đổi tên thư mục thành `Procurement-Infra`.)
+
+## 6. Cấu hình và chạy (Dev)
+
+```bash
+cd /opt/procurement/Procurement-Infra
+cp .env.example .env
+chmod 600 .env
+nano .env        # thay mọi giá trị CHANGE_ME, đặt PUBLIC_URL theo hostname ITD cấp
+```
+Sinh mật khẩu: `openssl rand -base64 32`.
+
+```bash
+docker compose build --no-cache api web-user web-admin
+docker compose up -d
+docker compose ps
+```
+
+### 6.1 Migration và dữ liệu giả
+```bash
+set -a; . ./.env; set +a
+docker compose exec api sh -c "$MIGRATE_CMD"
+```
+Mỗi file migration mới phải được chạy thủ công trên từng môi trường (xem bảng theo dõi trong `deploy-workflow.md`). Runner ghi lịch sử vào bảng `schema_migrations`, chạy lại không áp dụng trùng.
+
+Nạp dữ liệu giả (chỉ Dev, 9 tài khoản mẫu, danh mục mock thay SUN). Mật khẩu tự đặt, tối thiểu 8 ký tự:
+```bash
+docker compose exec -e ALLOW_SEED=true -e SEED_PASSWORD='<mat-khau-dev>' api node src/seed.js
+```
+Tài khoản: `req_it`, `req_kd` (REQUESTER), `owner_it`, `owner_kd` (BUDGET_OWNER), `fad_budget`, `approver`, `exec`, `auditor`, `sysadmin`. **Không chạy seed trên Prod.**
+
+Luồng thử nhanh: `req_it` lập phiếu năm 2027 Khối IT, gửi duyệt, `owner_it` duyệt, `fad_budget` duyệt (phiếu thành `ACTIVE`). Vào Budget Control xem số dư, vào Sổ biến động giả lập tạm giữ vượt số dư để thấy lỗi E6.
+
+### 6.2 Tạo bucket MinIO
+Nếu Backend chưa tự tạo bucket `${MINIO_BUCKET}`, tạo qua console MinIO (tạm thời publish cổng 9001 bằng file compose riêng, đóng lại sau khi xong) hoặc để Backend tạo khi khởi động.
+
+## 7. Kiểm tra (smoke test)
+
+```bash
+curl -s http://localhost:${HTTP_PORT}/healthz            # ok
+curl -s http://localhost:${HTTP_PORT}/api/health         # {"status":"ok"}
+docker compose logs api --tail 30
+```
+Danh sách: container `healthy`, không restart liên tục, migration xong, đăng nhập/đăng xuất được, chỉ dùng dữ liệu giả trên Dev.
+
+## 8. Khi VM không ra được Docker Hub
+
+Trên máy có mạng, kéo image rồi đóng gói:
+```bash
+docker pull postgres:16-alpine redis:7-alpine nginx:1.27-alpine node:22-slim minio/minio:latest
+docker save -o base-images.tar postgres:16-alpine redis:7-alpine nginx:1.27-alpine node:22-slim minio/minio:latest
+scp base-images.tar <user>@<host>:/opt/procurement/releases/
+```
+Trên VM: `docker load -i /opt/procurement/releases/base-images.tar`. Nên ghim phiên bản MinIO cụ thể thay cho `latest` (biến `MINIO_IMAGE`).
+
+## 9. Prod (chỉ khi được phép)
+
+Chỉ chạy khi chủ dự án gõ đúng **"I agree to deploy to production"** và đã xác nhận thêm một lần. Chỉ dùng mã từ tag stable `vX.Y.Z` (không dùng `main`). Cần VM Prod do ITD cấp hoặc tách riêng khi dùng chung VM.
+
+```bash
+mkdir -p /opt/procurement/data/{postgres,redis,minio}
+# .env Prod: COMPOSE_PROJECT_NAME=procurement-prod, HTTP_PORT/HTTPS_PORT, DATA_DIR, mật khẩu riêng
+docker compose -f docker-compose.yml -f docker-compose.prod.yml build --no-cache api web-user web-admin
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-deps api web-user web-admin nginx
+```
+Quy tắc: luôn có `-f docker-compose.prod.yml`; không dùng `--force-recreate`; không recreate postgres/redis; sao lưu DB trước mỗi migration.
+
+Dev và Prod chung một VM: bắt buộc khác `COMPOSE_PROJECT_NAME`, `HTTP_PORT`, `HTTPS_PORT`, `DATA_DIR`, mật khẩu. Nên tách VM.
+
+## 10. Vận hành
+
+```bash
+docker compose ps
+docker compose logs -f api
+bash scripts/backup-db.sh                 # tạo backups/*.sql.gz (chmod 600)
+docker compose restart api
+docker compose down                       # dừng, giữ dữ liệu (không dùng -v)
+```
+Khôi phục: `gunzip -c backups/<file>.sql.gz | docker compose exec -T postgres psql -U $POSTGRES_USER $POSTGRES_DB` (trên DB trống).
+
+Cập nhật phiên bản: giải nén tag mới (mục 5), đổi `APP_VERSION` trong `.env`, build lại `api web-user web-admin`, chạy migration, `up -d --no-deps`. Rollback: checkout tag stable trước đó và build lại; nếu bản lỗi có migration, cần script down hoặc khôi phục DB (quyết định trước khi deploy).
+
+## 11. HTTPS
+Nginx hiện nghe cổng 80. Khi ITD cấp chứng chỉ CA nội bộ: đặt `fullchain.pem`, `privkey.pem` vào `certs/`, mount `./certs:/etc/nginx/certs:ro` cho nginx, bỏ comment khối `server 443` trong `nginx/conf.d/default.conf` và thêm cổng 443 vào compose. Cổng `/admin/` nên giới hạn theo dải IP quản trị (dòng `allow`/`deny` đã chừa sẵn).
+
+## 12. Xử lý sự cố nhanh
+
+| Hiện tượng | Kiểm tra |
+| :--- | :--- |
+| `api` restart liên tục | `docker compose logs api`, thường do `.env` sai hoặc DB chưa migrate |
+| 502 từ Nginx | `docker compose ps`, api/web chưa healthy |
+| Build lỗi `npm ci` | thiếu `package-lock.json` hoặc VM không ra npm registry (hỏi ITD mirror) |
+| `permission denied` docker | tài khoản chưa thuộc nhóm `docker` |
+| Prod lỗi bind-mount | thư mục `DATA_DIR/...` chưa tạo |
+
+## 13. File trong repo này
+
+| File | Vai trò |
+| :--- | :--- |
+| `docker-compose.yml` | Dev: postgres, redis, minio, api, web-user, web-admin, nginx (volume đặt tên) |
+| `docker-compose.prod.yml` | Prod: volume bind vào `DATA_DIR`, mở cổng 443 |
+| `.env.example` | Mẫu biến môi trường (không commit `.env`) |
+| `docker/api.Dockerfile`, `docker/web.Dockerfile` | Build image Backend và Frontend |
+| `nginx/` | Cấu hình reverse proxy, giới hạn tốc độ đăng nhập |
+| `scripts/` | Sao lưu DB, giải nén bản phát hành |
