@@ -21,9 +21,9 @@ volumes:
       type: none
       o: bind
       device: ${DATA_DIR}/redis
-  miniodata:
+  rustfsdata:
     driver: local
     driver_opts:
       type: none
       o: bind
-      device: ${DATA_DIR}/minio
+      device: ${DATA_DIR}/rustfs

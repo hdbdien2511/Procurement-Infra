@@ -32,16 +32,36 @@ services:
       timeout: 5s
       retries: 6
 
-  minio:
-    image: ${MINIO_IMAGE:-minio/minio:latest}
-    restart: unless-stopped
-    command: ["server", "/data", "--console-address", ":9001"]
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+  # RustFS chạy bằng UID 10001, cần chỉnh quyền volume trước khi khởi động.
+  rustfs-init:
+    image: redis:7-alpine
+    user: root
+    entrypoint: ["chown", "-R", "10001:10001", "/data"]
     volumes:
-      - miniodata:/data
+      - rustfsdata:/data
+    network_mode: none
+
+  rustfs:
+    image: ${RUSTFS_IMAGE:-rustfs/rustfs:1.1.0}
+    restart: unless-stopped
+    depends_on:
+      rustfs-init: { condition: service_completed_successfully }
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      # Bắt buộc khai báo, không để rơi về khóa mặc định rustfsadmin.
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?dat RUSTFS_ACCESS_KEY trong .env}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?dat RUSTFS_SECRET_KEY trong .env}
+      RUSTFS_CONSOLE_ENABLE: "false"
+    volumes:
+      - rustfsdata:/data
     networks: [backend]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health/ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
 
   api:
     build:
@@ -52,17 +72,16 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
-      minio: { condition: service_started }
+      rustfs: { condition: service_healthy }
     environment:
       NODE_ENV: production
       PORT: 8080
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
-      MINIO_ENDPOINT: minio
-      MINIO_PORT: 9000
-      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
-      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
-      MINIO_BUCKET: ${MINIO_BUCKET:-procurement}
+      S3_ENDPOINT: http://rustfs:9000
+      S3_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      S3_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+      S3_BUCKET: ${S3_BUCKET:-procurement}
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
       CORS_ORIGIN: ${PUBLIC_URL}
@@ -120,4 +139,4 @@ networks:
 volumes:
   pgdata:
   redisdata:
-  miniodata:
+  rustfsdata:

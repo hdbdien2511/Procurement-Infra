@@ -12,10 +12,10 @@ Người dùng -> Nginx (80/443)
                |- /api/    -> api (Node.js, cổng 8080 nội bộ)
                |- /admin/  -> web-admin (React, Cổng D)
                |- /        -> web-user  (React, Cổng A)
-api -> postgres (5432), redis (6379), minio (9000)   [mạng nội bộ, không mở ra ngoài]
+api -> postgres (5432), redis (6379), rustfs (9000)   [mạng nội bộ, không mở ra ngoài]
 ```
 
-Chỉ Nginx mở cổng ra ngoài. PostgreSQL, Redis, MinIO không publish port.
+Chỉ Nginx mở cổng ra ngoài. PostgreSQL, Redis, RustFS không publish port.
 
 ## 2. Cấu trúc thư mục trên VM
 
@@ -27,7 +27,7 @@ Ba repo phải nằm cạnh nhau (Dockerfile dùng đường dẫn `../Procureme
   Procurement-Frontend/     mã Frontend (đúng tag)
   Procurement-Infra/        thư mục này
   releases/                 nơi để file .tar.gz mang lên
-  data/                     dữ liệu Prod (postgres, redis, minio)
+  data/                     dữ liệu Prod (postgres, redis, rustfs)
 ```
 
 **Cấu trúc mã khớp với Dockerfile:**
@@ -104,8 +104,11 @@ Tài khoản: `req_it`, `req_kd` (REQUESTER), `owner_it`, `owner_kd` (BUDGET_OWN
 
 Luồng thử nhanh: `req_it` lập phiếu năm 2027 Khối IT, gửi duyệt, `owner_it` duyệt, `fad_budget` duyệt (phiếu thành `ACTIVE`). Vào Budget Control xem số dư, vào Sổ biến động giả lập tạm giữ vượt số dư để thấy lỗi E6.
 
-### 6.2 Tạo bucket MinIO
-Nếu Backend chưa tự tạo bucket `${MINIO_BUCKET}`, tạo qua console MinIO (tạm thời publish cổng 9001 bằng file compose riêng, đóng lại sau khi xong) hoặc để Backend tạo khi khởi động.
+### 6.2 Kho tệp RustFS (tương thích S3, thay MinIO)
+- Backend hiện chưa dùng kho tệp. Khi nối, dùng S3 SDK chuẩn với các biến `S3_*` và để Backend tự tạo bucket `${S3_BUCKET}` khi khởi động. Nên cấp khóa riêng quyền hẹp cho Backend thay cho khóa gốc.
+- Console web đang tắt (`RUSTFS_CONSOLE_ENABLE=false`). Chỉ bật tạm khi cần, không publish cổng 9001 ra ngoài.
+- Service `rustfs-init` đổi chủ sở hữu volume sang UID 10001 trước khi RustFS khởi động.
+- Theo dõi cảnh báo bảo mật tại github.com/rustfs/rustfs/security/advisories. Bản ghim 1.1.0; khi nâng cấp, đọc release note, sao lưu dữ liệu và thử trên Dev trước.
 
 ## 7. Kiểm tra (smoke test)
 
@@ -120,18 +123,18 @@ Danh sách: container `healthy`, không restart liên tục, migration xong, đ�
 
 Trên máy có mạng, kéo image rồi đóng gói:
 ```bash
-docker pull postgres:16-alpine redis:7-alpine nginx:1.27-alpine node:22-slim minio/minio:latest
-docker save -o base-images.tar postgres:16-alpine redis:7-alpine nginx:1.27-alpine node:22-slim minio/minio:latest
+docker pull postgres:16-alpine redis:7-alpine nginx:1.27-alpine node:22-slim rustfs/rustfs:1.1.0
+docker save -o base-images.tar postgres:16-alpine redis:7-alpine nginx:1.27-alpine node:22-slim rustfs/rustfs:1.1.0
 scp base-images.tar <user>@<host>:/opt/procurement/releases/
 ```
-Trên VM: `docker load -i /opt/procurement/releases/base-images.tar`. Nên ghim phiên bản MinIO cụ thể thay cho `latest` (biến `MINIO_IMAGE`).
+Trên VM: `docker load -i /opt/procurement/releases/base-images.tar`. Phiên bản RustFS lấy từ biến `RUSTFS_IMAGE`, phải trùng với image đã đóng gói.
 
 ## 9. Prod (chỉ khi được phép)
 
 Chỉ chạy khi chủ dự án gõ đúng **"I agree to deploy to production"** và đã xác nhận thêm một lần. Chỉ dùng mã từ tag stable `vX.Y.Z` (không dùng `main`). Cần VM Prod do ITD cấp hoặc tách riêng khi dùng chung VM.
 
 ```bash
-mkdir -p /opt/procurement/data/{postgres,redis,minio}
+mkdir -p /opt/procurement/data/{postgres,redis,rustfs}
 # .env Prod: COMPOSE_PROJECT_NAME=procurement-prod, HTTP_PORT/HTTPS_PORT, DATA_DIR, mật khẩu riêng
 docker compose -f docker-compose.yml -f docker-compose.prod.yml build --no-cache api web-user web-admin
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-deps api web-user web-admin nginx
@@ -170,7 +173,7 @@ Nginx hiện nghe cổng 80. Khi ITD cấp chứng chỉ CA nội bộ: đặt `
 
 | File | Vai trò |
 | :--- | :--- |
-| `docker-compose.yml` | Dev: postgres, redis, minio, api, web-user, web-admin, nginx (volume đặt tên) |
+| `docker-compose.yml` | Dev: postgres, redis, rustfs, api, web-user, web-admin, nginx (volume đặt tên) |
 | `docker-compose.prod.yml` | Prod: volume bind vào `DATA_DIR`, mở cổng 443 |
 | `.env.example` | Mẫu biến môi trường (không commit `.env`) |
 | `docker/api.Dockerfile`, `docker/web.Dockerfile` | Build image Backend và Frontend |
