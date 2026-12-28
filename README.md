@@ -110,6 +110,8 @@ Mỗi file migration mới phải được chạy thủ công trên từng môi 
 
 **`012_budget_template.sql`:** thêm nhóm ngân sách cho mã chi phí, số tiền 12 tháng và cột bổ sung cho dòng ngân sách, phục vụ nạp file Excel theo mẫu. Mã chi phí và Cost Center mới chỉ được tạo khi người nạp có quyền `catalog.manage`. Phòng ban phải khai trước trong Danh mục.
 
+**`013_module_views.sql`:** tạo view công khai `public_users`, `public_divisions`, `public_cost_codes` cho kiến trúc Modular Monolith. Phải chạy trước khi dùng bản Backend mới, thiếu view thì nhiều trang báo lỗi.
+
 Tạo `SUPER_ADMIN` đầu tiên trên môi trường chưa có tài khoản (mật khẩu 8-72 ký tự, có chữ và số):
 ```bash
 docker compose exec -e ADMIN_USERNAME='<ten>' -e ADMIN_PASSWORD='<mat-khau>' api node src/create-super-admin.js
