@@ -98,6 +98,8 @@ Mỗi file migration mới phải được chạy thủ công trên từng môi 
 
 **Trước `006_rbac.sql`: sao lưu DB.** File này đổi `SYSTEM_ADMIN` thành `SUPER_ADMIN`. Tài khoản đó sau khi nâng cấp không còn cấu hình nghiệp vụ; `SUPER_ADMIN` phải tạo hoặc chỉ định một tài khoản `ADMIN`.
 
+**`007_budget_type_supplier_eval.sql`:** sao lưu DB trước. Mã chi phí và dòng ngân sách đang có được gán `BAU`, FAD cần rà lại ở trang Danh mục. Bước luồng cũ chưa có loại: bước cuối (và bước không ngưỡng sau cùng) là Phê duyệt, còn lại là Kiểm soát; vào trang Luồng phê duyệt để kiểm tra. Đánh giá NCC cần đặt tiêu chí mở rộng theo nhóm và năm trước khi mở đợt.
+
 Tạo `SUPER_ADMIN` đầu tiên trên môi trường chưa có tài khoản (mật khẩu 8-72 ký tự, có chữ và số):
 ```bash
 docker compose exec -e ADMIN_USERNAME='<ten>' -e ADMIN_PASSWORD='<mat-khau>' api node src/create-super-admin.js
