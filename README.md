@@ -96,11 +96,18 @@ docker compose exec api sh -c "$MIGRATE_CMD"
 ```
 Mỗi file migration mới phải được chạy thủ công trên từng môi trường (xem bảng theo dõi trong `deploy-workflow.md`). Runner ghi lịch sử vào bảng `schema_migrations`, chạy lại không áp dụng trùng.
 
-Nạp dữ liệu giả (chỉ Dev, 9 tài khoản mẫu, danh mục mock thay SUN). Mật khẩu tự đặt, tối thiểu 8 ký tự:
+**Trước `006_rbac.sql`: sao lưu DB.** File này đổi `SYSTEM_ADMIN` thành `SUPER_ADMIN`. Tài khoản đó sau khi nâng cấp không còn cấu hình nghiệp vụ; `SUPER_ADMIN` phải tạo hoặc chỉ định một tài khoản `ADMIN`.
+
+Tạo `SUPER_ADMIN` đầu tiên trên môi trường chưa có tài khoản (mật khẩu 8-72 ký tự, có chữ và số):
+```bash
+docker compose exec -e ADMIN_USERNAME='<ten>' -e ADMIN_PASSWORD='<mat-khau>' api node src/create-super-admin.js
+```
+
+Nạp dữ liệu giả (chỉ Dev, tài khoản mẫu, danh mục mock thay SUN). Mật khẩu tự đặt, tối thiểu 8 ký tự:
 ```bash
 docker compose exec -e ALLOW_SEED=true -e SEED_PASSWORD='<mat-khau-dev>' api node src/seed.js
 ```
-Tài khoản: `req_it`, `req_kd` (REQUESTER), `owner_it`, `owner_kd` (BUDGET_OWNER), `fad_budget`, `approver`, `exec`, `auditor`, `sysadmin`. **Không chạy seed trên Prod.**
+Tài khoản: `req_it`, `req_kd` (REQUESTER), `owner_it`, `owner_kd` (BUDGET_OWNER), `bms_officer`, `bms_manager`, `fad_budget`, `fad_budget2`, `approver`, `exec`, `auditor`, `sysadmin` (SUPER_ADMIN), `admin` (ADMIN). **Không chạy seed trên Prod.**
 
 Luồng thử nhanh: `req_it` lập phiếu năm 2027 Khối IT, gửi duyệt, `owner_it` duyệt, `fad_budget` duyệt (phiếu thành `ACTIVE`). Vào Budget Control xem số dư, vào Sổ biến động giả lập tạm giữ vượt số dư để thấy lỗi E6.
 
