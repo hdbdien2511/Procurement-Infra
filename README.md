@@ -189,7 +189,7 @@ Nginx hiện nghe cổng 80. Khi ITD cấp chứng chỉ CA nội bộ: đặt `
 
 ## 14. Giám sát (MON-01..MON-08)
 
-Prometheus + Alertmanager + Grafana + Loki + Alloy, chạy chồng lên compose chính. **Chưa chạy lần nào**; ngưỡng là đề xuất. Hỏi ITD trước: nếu đã có hệ thống giám sát dùng chung thì nối VM vào đó thay vì bật bộ này.
+Prometheus + Alertmanager + Loki + Alloy, chạy chồng lên compose chính. **Chưa chạy lần nào**; ngưỡng là đề xuất. Hỏi ITD trước: nếu đã có hệ thống giám sát dùng chung thì nối VM vào đó thay vì bật bộ này.
 
 Chuẩn bị một lần:
 ```bash
@@ -209,11 +209,13 @@ Chạy:
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d
 ```
-Prod: `-f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.monitoring.yml`, rồi `up -d --no-deps prometheus alertmanager node-exporter cadvisor blackbox postgres-exporter redis-exporter loki alloy grafana` để không đụng postgres/redis.
+Prod: `-f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.monitoring.yml`, rồi `up -d --no-deps prometheus alertmanager node-exporter cadvisor blackbox postgres-exporter redis-exporter loki alloy api` để không đụng postgres/redis.
 
-Xem Grafana qua đường hầm SSH, rồi mở `http://localhost:3000` (tài khoản `admin`):
+Xem số liệu ngay trong app: đăng nhập tài khoản `SUPER_ADMIN`, vào **Quản trị > Giám sát hạ tầng**. Api đọc Prometheus, Alertmanager, Loki qua mạng nội bộ; không mở thêm cổng nào. Cần build lại `api` và `web-user` đúng bản có trang này.
+
+Grafana là tùy chọn, mặc định không chạy. Nếu cần: thêm `-f docker-compose.grafana.yml`, chỉ nghe trên `127.0.0.1`, mở qua `ssh -L 3000:127.0.0.1:3000 <user>@<host>`. Đang chạy Grafana từ bản trước mà muốn gỡ:
 ```bash
-ssh -L 3000:127.0.0.1:3000 <user>@<host>
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml -f docker-compose.grafana.yml rm -sf grafana
 ```
 
 | Mã | Cách đo | Cấu hình |
@@ -228,7 +230,7 @@ ssh -L 3000:127.0.0.1:3000 <user>@<host>
 | MON-08 | blackbox đọc hạn chứng chỉ | `monitoring/prometheus/targets/tls.yml` |
 
 Giới hạn cần biết:
-- Mặc định cảnh báo **không gửi đi đâu**, chỉ hiện trên Grafana. Cấu hình mail theo `monitoring/alertmanager/alertmanager.email.example.yml`.
+- Mặc định cảnh báo **không gửi đi đâu**, chỉ hiện trên trang giám sát. Cấu hình mail theo `monitoring/alertmanager/alertmanager.email.example.yml`.
 - Bộ giám sát nằm cùng VM: VM sập thì không ai báo. Cần một nơi bên ngoài (hệ thống của ITD) gọi `/healthz`.
 - Sao lưu vẫn nằm trên VM. Chép ra nơi khác theo chuẩn của ITD. Chưa có việc xóa bản cũ.
 - cAdvisor chạy `privileged`, Alloy đọc `docker.sock`: cần ITD/ATTT đồng ý.

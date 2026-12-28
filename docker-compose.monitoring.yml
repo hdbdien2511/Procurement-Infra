@@ -1,7 +1,7 @@
 # Giám sát MON-01..MON-08. Chạy chồng lên docker-compose.yml:
 #   docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d
 # Prod: thêm -f docker-compose.prod.yml trước file này.
-# Chỉ Grafana mở cổng, và chỉ trên 127.0.0.1 của VM.
+# Không service nào mở cổng. Xem số liệu trong app: Quản trị > Giám sát hạ tầng (SUPER_ADMIN).
 
 x-common: &common
   restart: unless-stopped
@@ -10,6 +10,14 @@ x-common: &common
     options: { max-size: "10m", max-file: "3" }
 
 services:
+  # Cho api đọc số liệu
+  api:
+    environment:
+      PROMETHEUS_URL: http://prometheus:9090
+      ALERTMANAGER_URL: http://alertmanager:9093
+      LOKI_URL: http://loki:3100
+    networks: [monitoring]
+
   prometheus:
     <<: *common
     image: prom/prometheus:v3.17.0
@@ -107,22 +115,6 @@ services:
       - alloydata:/var/lib/alloy/data
     networks: [monitoring]
 
-  grafana:
-    <<: *common
-    image: grafana/grafana:13.4.1
-    environment:
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?dat GRAFANA_ADMIN_PASSWORD trong .env}
-      GF_USERS_ALLOW_SIGN_UP: "false"
-      GF_ANALYTICS_REPORTING_ENABLED: "false"
-      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
-      GF_PLUGINS_PREINSTALL_DISABLED: "true"
-    ports:
-      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
-    volumes:
-      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
-      - grafanadata:/var/lib/grafana
-    networks: [monitoring]
 
 networks:
   monitoring:
@@ -132,4 +124,3 @@ volumes:
   alertdata:
   lokidata:
   alloydata:
-  grafanadata:

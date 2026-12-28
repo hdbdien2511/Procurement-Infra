@@ -1,4 +1,4 @@
-# Mặc định: cảnh báo chỉ hiện trên Grafana, KHÔNG gửi đi đâu.
+# Mặc định: cảnh báo chỉ hiện trên trang giám sát, KHÔNG gửi đi đâu.
 # Muốn gửi mail: xem alertmanager.email.example.yml.
 route:
   receiver: none
