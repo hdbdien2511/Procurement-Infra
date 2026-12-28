@@ -108,6 +108,8 @@ Mỗi file migration mới phải được chạy thủ công trên từng môi 
 
 **`011_supplier_divisions.sql`:** sao lưu DB trước. Thêm danh mục NCC theo Phòng ban. Tổng điểm đánh giá NCC đổi thành 90% người dùng chấm + 10% FAD: đợt đang mở phải có điểm FAD mới chốt được, đợt đã duyệt giữ nguyên điểm.
 
+**`012_budget_template.sql`:** thêm nhóm ngân sách cho mã chi phí, số tiền 12 tháng và cột bổ sung cho dòng ngân sách, phục vụ nạp file Excel theo mẫu. Mã chi phí và Cost Center mới chỉ được tạo khi người nạp có quyền `catalog.manage`. Phòng ban phải khai trước trong Danh mục.
+
 Tạo `SUPER_ADMIN` đầu tiên trên môi trường chưa có tài khoản (mật khẩu 8-72 ký tự, có chữ và số):
 ```bash
 docker compose exec -e ADMIN_USERNAME='<ten>' -e ADMIN_PASSWORD='<mat-khau>' api node src/create-super-admin.js
