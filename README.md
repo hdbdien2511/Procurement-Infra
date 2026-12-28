@@ -213,9 +213,10 @@ Prod: `-f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.monito
 
 Xem số liệu ngay trong app: đăng nhập tài khoản `SUPER_ADMIN`, vào **Quản trị > Giám sát hạ tầng**. Api đọc Prometheus, Alertmanager, Loki qua mạng nội bộ; không mở thêm cổng nào. Cần build lại `api` và `web-user` đúng bản có trang này.
 
-Grafana là tùy chọn, mặc định không chạy. Nếu cần: thêm `-f docker-compose.grafana.yml`, chỉ nghe trên `127.0.0.1`, mở qua `ssh -L 3000:127.0.0.1:3000 <user>@<host>`. Đang chạy Grafana từ bản trước mà muốn gỡ:
+Không dùng Grafana. Máy chủ còn container Grafana từ bản trước thì gỡ (lệnh đầu xóa container, lệnh sau xóa dữ liệu của nó):
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.monitoring.yml -f docker-compose.grafana.yml rm -sf grafana
+docker ps -aq --filter label=com.docker.compose.service=grafana | xargs -r docker rm -f
+docker volume ls -q --filter label=com.docker.compose.volume=grafanadata | xargs -r docker volume rm
 ```
 
 | Mã | Cách đo | Cấu hình |
