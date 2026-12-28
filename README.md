@@ -186,3 +186,51 @@ Nginx hiện nghe cổng 80. Khi ITD cấp chứng chỉ CA nội bộ: đặt `
 | `docker/api.Dockerfile`, `docker/web.Dockerfile` | Build image Backend và Frontend |
 | `nginx/` | Cấu hình reverse proxy, giới hạn tốc độ đăng nhập |
 | `scripts/` | Sao lưu DB, giải nén bản phát hành |
+
+## 14. Giám sát (MON-01..MON-08)
+
+Prometheus + Alertmanager + Grafana + Loki + Alloy, chạy chồng lên compose chính. **Chưa chạy lần nào**; ngưỡng là đề xuất. Hỏi ITD trước: nếu đã có hệ thống giám sát dùng chung thì nối VM vào đó thay vì bật bộ này.
+
+Chuẩn bị một lần:
+```bash
+# 1. Điền các biến "Giám sát" trong .env (xem .env.example)
+# 2. Tạo tài khoản DB chỉ đọc số liệu và bật ghi truy vấn chậm hơn 1 giây (không cần khởi động lại DB)
+set -a; . ./.env; set +a
+docker compose exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "CREATE ROLE monitor LOGIN PASSWORD '<PG_MONITOR_PASSWORD>'" \
+  -c "GRANT pg_monitor TO monitor" \
+  -c "ALTER SYSTEM SET log_min_duration_statement = 1000" \
+  -c "SELECT pg_reload_conf()"
+# 3. Lịch trạng thái container và sao lưu
+crontab -e     # dán nội dung monitoring/cron.example
+```
+
+Chạy:
+```bash
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d
+```
+Prod: `-f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.monitoring.yml`, rồi `up -d --no-deps prometheus alertmanager node-exporter cadvisor blackbox postgres-exporter redis-exporter loki alloy grafana` để không đụng postgres/redis.
+
+Xem Grafana qua đường hầm SSH, rồi mở `http://localhost:3000` (tài khoản `admin`):
+```bash
+ssh -L 3000:127.0.0.1:3000 <user>@<host>
+```
+
+| Mã | Cách đo | Cấu hình |
+| :--- | :--- | :--- |
+| MON-01 | node-exporter | `monitoring/prometheus/rules/alerts.yml` |
+| MON-02 | `scripts/container-status.sh` (cron), cAdvisor cho tài nguyên | cron |
+| MON-03 | blackbox gọi `/healthz`, `/api/health`; 5xx đếm từ log Nginx | rules của Prometheus và Loki |
+| MON-04 | postgres-exporter | role `monitor` |
+| MON-05 | redis-exporter, blackbox gọi RustFS | - |
+| MON-06 | `backup-db.sh`, `backup-files.sh` ghi số đo | cron |
+| MON-07 | Alloy gom log container vào Loki (giữ 30 ngày) | `monitoring/loki/` |
+| MON-08 | blackbox đọc hạn chứng chỉ | `monitoring/prometheus/targets/tls.yml` |
+
+Giới hạn cần biết:
+- Mặc định cảnh báo **không gửi đi đâu**, chỉ hiện trên Grafana. Cấu hình mail theo `monitoring/alertmanager/alertmanager.email.example.yml`.
+- Bộ giám sát nằm cùng VM: VM sập thì không ai báo. Cần một nơi bên ngoài (hệ thống của ITD) gọi `/healthz`.
+- Sao lưu vẫn nằm trên VM. Chép ra nơi khác theo chuẩn của ITD. Chưa có việc xóa bản cũ.
+- cAdvisor chạy `privileged`, Alloy đọc `docker.sock`: cần ITD/ATTT đồng ý.
+- Một VM chỉ chạy một bộ giám sát. Nếu Dev và Prod chung VM thì cần chỉnh thêm.
+- VM không ra Internet: thêm các image trong `docker-compose.monitoring.yml` vào gói `docker save` (mục 8).

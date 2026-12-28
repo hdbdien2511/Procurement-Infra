@@ -1,0 +1,17 @@
+# Thư mục "fake" là tenant mặc định của Loki khi auth_enabled: false.
+# Ngưỡng đếm trong 5 phút, là đề xuất, chỉnh sau khi thấy lưu lượng thật.
+groups:
+  - name: MON-07-log
+    rules:
+      - alert: DangNhapSaiTangDotBien
+        expr: sum(count_over_time({service="nginx"} |~ `"POST /api/auth/login[^"]*" (401|423|429) ` [5m])) > 20
+        labels: { severity: warning, mon: MON-07 }
+        annotations: { summary: "Trên 20 lần đăng nhập bị từ chối trong 5 phút" }
+      - alert: Loi403TangDotBien
+        expr: sum(count_over_time({service="nginx"} |~ `" 403 ` [5m])) > 30
+        labels: { severity: warning, mon: MON-07 }
+        annotations: { summary: "Trên 30 lỗi 403 trong 5 phút" }
+      - alert: Loi5xxTangCao
+        expr: sum(count_over_time({service="nginx"} |~ `" 5[0-9][0-9] ` [5m])) > 10
+        labels: { severity: critical, mon: MON-03 }
+        annotations: { summary: "Trên 10 lỗi 5xx trong 5 phút" }

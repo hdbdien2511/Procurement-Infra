@@ -1,0 +1,5 @@
+# Cài bằng: crontab -e  (tài khoản deploy thuộc nhóm docker). Giờ chạy là đề xuất.
+# Tạo sẵn thư mục log: mkdir -p /opt/procurement/Procurement-Infra/backups
+* * * * *  bash /opt/procurement/Procurement-Infra/scripts/container-status.sh >/dev/null 2>&1
+0 1 * * *  bash /opt/procurement/Procurement-Infra/scripts/backup-db.sh >>/opt/procurement/Procurement-Infra/backups/backup.log 2>&1
+30 1 * * * bash /opt/procurement/Procurement-Infra/scripts/backup-files.sh >>/opt/procurement/Procurement-Infra/backups/backup.log 2>&1

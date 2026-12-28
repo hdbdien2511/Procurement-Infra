@@ -2,3 +2,5 @@
 backups/
 certs/
 data/
+monitoring/textfile/*.prom
+monitoring/alertmanager/alertmanager.local.yml

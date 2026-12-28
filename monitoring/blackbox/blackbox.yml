@@ -1,0 +1,12 @@
+modules:
+  http_2xx:
+    prober: http
+    timeout: 5s
+  # Chỉ đọc hạn chứng chỉ, không kiểm tra chuỗi (CA nội bộ)
+  tls_expiry:
+    prober: http
+    timeout: 5s
+    http:
+      fail_if_not_ssl: true
+      tls_config:
+        insecure_skip_verify: true

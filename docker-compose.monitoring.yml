@@ -1,0 +1,135 @@
+# Giám sát MON-01..MON-08. Chạy chồng lên docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d
+# Prod: thêm -f docker-compose.prod.yml trước file này.
+# Chỉ Grafana mở cổng, và chỉ trên 127.0.0.1 của VM.
+
+x-common: &common
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  prometheus:
+    <<: *common
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${METRICS_RETENTION:-15d}
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus:ro
+      - promdata:/prometheus
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    networks: [monitoring]
+
+  alertmanager:
+    <<: *common
+    image: prom/alertmanager:v0.35.1
+    command: ["--config.file=/etc/alertmanager/config.yml", "--storage.path=/alertmanager"]
+    volumes:
+      - ${ALERTMANAGER_CONFIG:-./monitoring/alertmanager/alertmanager.yml}:/etc/alertmanager/config.yml:ro
+      - alertdata:/alertmanager
+    networks: [monitoring]
+
+  # Chạy trên mạng host để đo được card mạng của VM. Chỉ nghe trên cầu docker0.
+  node-exporter:
+    <<: *common
+    image: prom/node-exporter:v1.13.1
+    network_mode: host
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --web.listen-address=${NODE_EXPORTER_LISTEN:-172.17.0.1:9100}
+      - --collector.textfile.directory=/textfile
+    volumes:
+      - /:/host:ro,rslave
+      - ./monitoring/textfile:/textfile:ro
+
+  cadvisor:
+    <<: *common
+    image: ghcr.io/google/cadvisor:v0.62.0
+    privileged: true
+    command: ["--docker_only=true", "--housekeeping_interval=30s"]
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    devices: ["/dev/kmsg"]
+    networks: [monitoring]
+
+  blackbox:
+    <<: *common
+    image: prom/blackbox-exporter:v0.30.0
+    command: ["--config.file=/etc/blackbox/blackbox.yml"]
+    volumes:
+      - ./monitoring/blackbox:/etc/blackbox:ro
+    networks: [monitoring, frontend, backend]
+
+  postgres-exporter:
+    <<: *common
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    environment:
+      DATA_SOURCE_URI: postgres:5432/${POSTGRES_DB}?sslmode=disable
+      DATA_SOURCE_USER: ${PG_MONITOR_USER:?dat PG_MONITOR_USER trong .env}
+      DATA_SOURCE_PASS: ${PG_MONITOR_PASSWORD:?dat PG_MONITOR_PASSWORD trong .env}
+    networks: [monitoring, backend]
+
+  redis-exporter:
+    <<: *common
+    image: oliver006/redis_exporter:v1.100.0
+    environment:
+      REDIS_ADDR: redis://redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    networks: [monitoring, backend]
+
+  loki:
+    <<: *common
+    image: grafana/loki:3.7.11
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ./monitoring/loki:/etc/loki:ro
+      - lokidata:/loki
+    networks: [monitoring]
+
+  # Đọc docker.sock để lấy log container. Quyền này tương đương root trên VM.
+  alloy:
+    <<: *common
+    image: grafana/alloy:v1.23.0
+    command: ["run", "--storage.path=/var/lib/alloy/data", "--disable-reporting", "/etc/alloy/config.alloy"]
+    environment:
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-procurement-dev}
+    volumes:
+      - ./monitoring/alloy:/etc/alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloydata:/var/lib/alloy/data
+    networks: [monitoring]
+
+  grafana:
+    <<: *common
+    image: grafana/grafana:13.4.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?dat GRAFANA_ADMIN_PASSWORD trong .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    networks: [monitoring]
+
+networks:
+  monitoring:
+
+volumes:
+  promdata:
+  alertdata:
+  lokidata:
+  alloydata:
+  grafanadata:

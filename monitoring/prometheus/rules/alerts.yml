@@ -1,0 +1,127 @@
+# Ngưỡng theo feature.md mục 4. Là đề xuất, chờ ITD xác nhận (Q-10).
+groups:
+  - name: MON-01-may-chu
+    rules:
+      - alert: CpuCao
+        expr: 100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))) > 85
+        for: 10m
+        labels: { severity: warning, mon: MON-01 }
+        annotations: { summary: "CPU VM trên 85% trong 10 phút ({{ $value | humanize }}%)" }
+      - alert: RamCao
+        expr: 100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 85
+        for: 10m
+        labels: { severity: warning, mon: MON-01 }
+        annotations: { summary: "RAM VM trên 85% trong 10 phút ({{ $value | humanize }}%)" }
+      - alert: DiaDay
+        expr: 100 * (1 - node_filesystem_avail_bytes{fstype=~"ext4|xfs|btrfs"} / node_filesystem_size_bytes{fstype=~"ext4|xfs|btrfs"}) > 80
+        for: 5m
+        labels: { severity: warning, mon: MON-01 }
+        annotations: { summary: "Ổ {{ $labels.mountpoint }} đã dùng {{ $value | humanize }}%" }
+      - alert: MatNguonDoLuong
+        expr: up == 0
+        for: 2m
+        labels: { severity: critical, mon: MON-01 }
+        annotations: { summary: "Không lấy được số đo từ {{ $labels.job }}" }
+
+  # Số liệu do scripts/container-status.sh ghi mỗi phút (cron)
+  - name: MON-02-container
+    rules:
+      - alert: ContainerDung
+        expr: procurement_container_running == 0
+        for: 2m
+        labels: { severity: critical, mon: MON-02 }
+        annotations: { summary: "Container {{ $labels.service }} đang dừng" }
+      - alert: ContainerUnhealthy
+        expr: procurement_container_unhealthy == 1
+        for: 2m
+        labels: { severity: critical, mon: MON-02 }
+        annotations: { summary: "Container {{ $labels.service }} unhealthy" }
+      - alert: ContainerKhoiDongLai
+        expr: delta(procurement_container_restarts[15m]) > 2
+        labels: { severity: critical, mon: MON-02 }
+        annotations: { summary: "Container {{ $labels.service }} khởi động lại liên tục" }
+      - alert: ThieuTrangThaiContainer
+        expr: absent(procurement_container_status_timestamp_seconds) or (time() - procurement_container_status_timestamp_seconds > 300)
+        for: 5m
+        labels: { severity: warning, mon: MON-02 }
+        annotations: { summary: "container-status.sh không chạy (kiểm tra cron)" }
+
+  - name: MON-03-web-api
+    rules:
+      - alert: EndpointKhongPhanHoi
+        expr: probe_success{job="http"} == 0
+        for: 2m
+        labels: { severity: critical, mon: MON-03 }
+        annotations: { summary: "{{ $labels.instance }} không phản hồi 2 phút" }
+      - alert: EndpointCham
+        expr: avg_over_time(probe_duration_seconds{job="http"}[5m]) > 2
+        for: 5m
+        labels: { severity: warning, mon: MON-03 }
+        annotations: { summary: "{{ $labels.instance }} phản hồi chậm hơn 2 giây" }
+
+  - name: MON-04-postgresql
+    rules:
+      - alert: PostgresDung
+        expr: pg_up == 0
+        for: 2m
+        labels: { severity: critical, mon: MON-04 }
+        annotations: { summary: "PostgreSQL không kết nối được" }
+      - alert: PostgresGanHetKetNoi
+        expr: sum(pg_stat_activity_count) > 0.8 * max(pg_settings_max_connections)
+        for: 5m
+        labels: { severity: warning, mon: MON-04 }
+        annotations: { summary: "Đã dùng trên 80% số kết nối PostgreSQL" }
+      - alert: PostgresGiaoDichKeoDai
+        expr: max by (datname) (pg_stat_activity_max_tx_duration{datname!=""}) > 60
+        for: 2m
+        labels: { severity: warning, mon: MON-04 }
+        annotations: { summary: "Có giao dịch chạy trên 60 giây ở DB {{ $labels.datname }}" }
+      - alert: PostgresDungLuongTangNhanh
+        expr: pg_database_size_bytes > 1.2 * (pg_database_size_bytes offset 1d) and pg_database_size_bytes > 500e6
+        for: 30m
+        labels: { severity: warning, mon: MON-04 }
+        annotations: { summary: "DB {{ $labels.datname }} tăng trên 20% trong 24 giờ" }
+
+  - name: MON-05-redis-rustfs
+    rules:
+      - alert: RedisDung
+        expr: redis_up == 0
+        for: 2m
+        labels: { severity: critical, mon: MON-05 }
+        annotations: { summary: "Redis không kết nối được" }
+      - alert: RedisTonBoNho
+        expr: redis_memory_used_bytes > 1e9
+        for: 10m
+        labels: { severity: warning, mon: MON-05 }
+        annotations: { summary: "Redis dùng trên 1 GB bộ nhớ" }
+      # RustFS dừng: EndpointKhongPhanHoi. RustFS đầy đĩa: DiaDay.
+
+  - name: MON-06-sao-luu
+    rules:
+      - alert: SaoLuuLoi
+        expr: procurement_backup_last_run_success == 0
+        labels: { severity: critical, mon: MON-06 }
+        annotations: { summary: "Lần sao lưu {{ $labels.target }} gần nhất bị lỗi" }
+      - alert: SaoLuuQuaHan
+        expr: time() - procurement_backup_last_success_timestamp_seconds > 86400
+        for: 30m
+        labels: { severity: critical, mon: MON-06 }
+        annotations: { summary: "Quá 24 giờ chưa có bản sao lưu {{ $labels.target }} mới" }
+      - alert: ChuaCoSaoLuuDB
+        expr: absent(procurement_backup_last_run_success{target="db"})
+        for: 1h
+        labels: { severity: warning, mon: MON-06 }
+        annotations: { summary: "Chưa ghi nhận lần sao lưu DB nào" }
+      - alert: ChuaCoSaoLuuTep
+        expr: absent(procurement_backup_last_run_success{target="files"})
+        for: 1h
+        labels: { severity: warning, mon: MON-06 }
+        annotations: { summary: "Chưa ghi nhận lần sao lưu tệp nào" }
+
+  - name: MON-08-tls
+    rules:
+      - alert: ChungChiSapHetHan
+        expr: probe_ssl_earliest_cert_expiry{job="tls"} - time() < 30 * 86400
+        for: 1h
+        labels: { severity: warning, mon: MON-08 }
+        annotations: { summary: "Chứng chỉ của {{ $labels.instance }} còn dưới 30 ngày" }

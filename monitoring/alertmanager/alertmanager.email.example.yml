@@ -1,0 +1,18 @@
+# Sao chép thành alertmanager.local.yml (không commit), điền thông tin mail do ITD cấp,
+# rồi đặt ALERTMANAGER_CONFIG=./monitoring/alertmanager/alertmanager.local.yml trong .env.
+# Container chạy bằng user nobody nên file cần đọc được: chmod 644, và giữ thư mục repo ở chmod 750.
+global:
+  smtp_smarthost: "CHANGE_ME_HOST:587"
+  smtp_from: "CHANGE_ME_FROM"
+  smtp_auth_username: "CHANGE_ME_USER"
+  smtp_auth_password: "CHANGE_ME_PASSWORD"
+route:
+  receiver: it
+  group_by: [alertname]
+  group_wait: 30s
+  repeat_interval: 4h
+receivers:
+  - name: it
+    email_configs:
+      - to: "CHANGE_ME_TO"
+        send_resolved: true

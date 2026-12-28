@@ -1,0 +1,3 @@
+# Chưa bật HTTPS nên danh sách rỗng. Khi có chứng chỉ, ví dụ:
+# - targets: ["https://<hostname-ITD-cap>"]
+[]

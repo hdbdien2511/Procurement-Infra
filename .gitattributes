@@ -1,0 +1,4 @@
+*.sh text eol=lf
+*.yml text eol=lf
+*.alloy text eol=lf
+cron.example text eol=lf
