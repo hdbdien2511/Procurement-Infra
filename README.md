@@ -100,6 +100,8 @@ Mỗi file migration mới phải được chạy thủ công trên từng môi 
 
 **`007_budget_type_supplier_eval.sql`:** sao lưu DB trước. Mã chi phí và dòng ngân sách đang có được gán `BAU`, FAD cần rà lại ở trang Danh mục. Bước luồng cũ chưa có loại: bước cuối (và bước không ngưỡng sau cùng) là Phê duyệt, còn lại là Kiểm soát; vào trang Luồng phê duyệt để kiểm tra. Đánh giá NCC cần đặt tiêu chí mở rộng theo nhóm và năm trước khi mở đợt.
 
+**`008_cancel_records.sql`:** thêm trạng thái Đã hủy để `ADMIN` hủy hồ sơ lỗi chưa duyệt xong (bắt buộc ghi lý do, không xóa dữ liệu).
+
 Tạo `SUPER_ADMIN` đầu tiên trên môi trường chưa có tài khoản (mật khẩu 8-72 ký tự, có chữ và số):
 ```bash
 docker compose exec -e ADMIN_USERNAME='<ten>' -e ADMIN_PASSWORD='<mat-khau>' api node src/create-super-admin.js
