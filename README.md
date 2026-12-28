@@ -107,6 +107,12 @@ Tạo `SUPER_ADMIN` đầu tiên trên môi trường chưa có tài khoản (m�
 docker compose exec -e ADMIN_USERNAME='<ten>' -e ADMIN_PASSWORD='<mat-khau>' api node src/create-super-admin.js
 ```
 
+Tạo nhiều tài khoản nghiệp vụ từ file JSON để ngoài repo (`{"divisions":[{code,name}],"users":[{username,fullName,roles,divisions}]}`). Tài khoản đã có thì bỏ qua:
+```bash
+read -rs USERS_PASSWORD; export USERS_PASSWORD
+docker compose exec -T -e USERS_PASSWORD api node src/create-users.js < users.dev.json
+```
+
 Nạp dữ liệu giả (chỉ Dev, tài khoản mẫu, danh mục mock thay SUN). Mật khẩu tự đặt, tối thiểu 8 ký tự:
 ```bash
 docker compose exec -e ALLOW_SEED=true -e SEED_PASSWORD='<mat-khau-dev>' api node src/seed.js
