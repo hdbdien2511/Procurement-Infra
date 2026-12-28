@@ -205,7 +205,12 @@ Nginx hiện nghe cổng 80. Khi ITD cấp chứng chỉ CA nội bộ: đặt `
 
 Prometheus + Alertmanager + Loki + Alloy, chạy chồng lên compose chính. **Chưa chạy lần nào**; ngưỡng là đề xuất. Hỏi ITD trước: nếu đã có hệ thống giám sát dùng chung thì nối VM vào đó thay vì bật bộ này.
 
-Chuẩn bị một lần:
+Cách nhanh trên Dev (làm bước 1, 2 và phần chạy bên dưới; chạy lại được):
+```bash
+bash scripts/enable-monitoring.sh
+```
+
+Làm tay, chuẩn bị một lần:
 ```bash
 # 1. Điền các biến "Giám sát" trong .env (xem .env.example)
 # 2. Tạo tài khoản DB chỉ đọc số liệu và bật ghi truy vấn chậm hơn 1 giây (không cần khởi động lại DB)
