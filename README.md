@@ -104,6 +104,8 @@ Mỗi file migration mới phải được chạy thủ công trên từng môi 
 
 **`009_org_cost_codes.sql`:** thêm Khối (nhãn nhóm) cho Phòng ban, Phòng ban và mã nhân viên cho người dùng, danh sách mã chi phí theo Phòng ban. Phòng ban chưa khai mã thì dùng được mọi mã; khai ở trang Danh mục, Phòng ban.
 
+**`010_budget_apply_versions.sql`:** sao lưu DB trước. Phiếu duyệt xong không còn tự vào Budget Control: FAD bấm Áp dụng chính thức. Phiếu đã hiệu lực trước đó giữ nguyên.
+
 Tạo `SUPER_ADMIN` đầu tiên trên môi trường chưa có tài khoản (mật khẩu 8-72 ký tự, có chữ và số):
 ```bash
 docker compose exec -e ADMIN_USERNAME='<ten>' -e ADMIN_PASSWORD='<mat-khau>' api node src/create-super-admin.js
@@ -121,7 +123,7 @@ docker compose exec -e ALLOW_SEED=true -e SEED_PASSWORD='<mat-khau-dev>' api nod
 ```
 Tài khoản: `req_it`, `req_kd` (REQUESTER), `owner_it`, `owner_kd` (BUDGET_OWNER), `bms_officer`, `bms_manager`, `fad_budget`, `fad_budget2`, `approver`, `exec`, `auditor`, `sysadmin` (SUPER_ADMIN), `admin` (ADMIN). **Không chạy seed trên Prod.**
 
-Luồng thử nhanh: `req_it` lập phiếu năm 2027 Khối IT, gửi duyệt, `owner_it` duyệt, `fad_budget` duyệt (phiếu thành `ACTIVE`). Vào Budget Control xem số dư, vào Sổ biến động giả lập tạm giữ vượt số dư để thấy lỗi E6.
+Luồng thử nhanh: `req_it` lập phiếu năm 2027 Khối IT, gửi duyệt, `owner_it` duyệt, `fad_budget` duyệt (phiếu thành `APPROVED`), rồi `fad_budget` vào Tổng hợp ngân sách bấm Áp dụng chính thức (phiếu thành `ACTIVE`). Vào Budget Control xem số dư, vào Sổ biến động giả lập tạm giữ vượt số dư để thấy lỗi E6.
 
 ### 6.2 Kho tệp RustFS (tương thích S3, thay MinIO)
 - Backend hiện chưa dùng kho tệp. Khi nối, dùng S3 SDK chuẩn với các biến `S3_*` và để Backend tự tạo bucket `${S3_BUCKET}` khi khởi động. Nên cấp khóa riêng quyền hẹp cho Backend thay cho khóa gốc.
