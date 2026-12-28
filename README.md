@@ -102,12 +102,14 @@ Mỗi file migration mới phải được chạy thủ công trên từng môi 
 
 **`008_cancel_records.sql`:** thêm trạng thái Đã hủy để `ADMIN` hủy hồ sơ lỗi chưa duyệt xong (bắt buộc ghi lý do, không xóa dữ liệu).
 
+**`009_org_cost_codes.sql`:** thêm Khối (nhãn nhóm) cho Phòng ban, Phòng ban và mã nhân viên cho người dùng, danh sách mã chi phí theo Phòng ban. Phòng ban chưa khai mã thì dùng được mọi mã; khai ở trang Danh mục, Phòng ban.
+
 Tạo `SUPER_ADMIN` đầu tiên trên môi trường chưa có tài khoản (mật khẩu 8-72 ký tự, có chữ và số):
 ```bash
 docker compose exec -e ADMIN_USERNAME='<ten>' -e ADMIN_PASSWORD='<mat-khau>' api node src/create-super-admin.js
 ```
 
-Tạo nhiều tài khoản nghiệp vụ từ file JSON để ngoài repo (`{"divisions":[{code,name}],"users":[{username,fullName,roles,divisions}]}`). Tài khoản đã có thì bỏ qua:
+Tạo nhiều tài khoản nghiệp vụ từ file JSON để ngoài repo (`{"divisions":[{code,name,group}],"users":[{username,fullName,roles,divisions}]}`). Tài khoản đã có thì bỏ qua:
 ```bash
 read -rs USERS_PASSWORD; export USERS_PASSWORD
 docker compose exec -T -e USERS_PASSWORD api node src/create-users.js < users.dev.json
