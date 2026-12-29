@@ -129,6 +129,12 @@ docker compose exec -e ALLOW_SEED=true -e SEED_PASSWORD='<mat-khau-dev>' api nod
 ```
 Tài khoản giả: `bms_officer`, `bms_manager`, `fad_budget2`, `approver`, `exec`, `auditor`, `sysadmin` (SUPER_ADMIN), `admin` (ADMIN), `fad_checker1`, `fad_accountant`, `legal`, `review_lead`. Phòng ban, người đề nghị và trưởng đơn vị khai trên giao diện. **Không chạy seed trên Prod.**
 
+**Dữ liệu nghiệp vụ mẫu để xem giao diện (chỉ Dev):** 8 Phòng ban, 23 phiếu dự toán 2025-2027, sổ biến động, 12 nhà cung cấp. Không tạo hay đổi tài khoản đăng nhập được. Sổ biến động chỉ ghi thêm nên **không xóa được dữ liệu mẫu**, muốn bỏ phải phục hồi bản sao lưu.
+
+```bash
+docker compose exec -e ALLOW_SEED=true api node src/seed.js --demo
+```
+
 Luồng thử nhanh: tạo một người đề nghị và một trưởng đơn vị của cùng Phòng ban, lập phiếu, duyệt qua Trưởng đơn vị rồi FAD, sau đó FAD Áp dụng chính thức.
 
 ### 6.2 Kho tệp RustFS (tương thích S3, thay MinIO)
