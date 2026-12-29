@@ -63,6 +63,16 @@ services:
       retries: 3
       start_period: 40s
 
+  # Quet ma doc tep tai len. Bat: docker compose --profile scan up -d, dat CLAMAV_HOST=clamav.
+  # Lan dau can tai mau virus tu Internet (xac nhan voi ITD).
+  clamav:
+    image: ${CLAMAV_IMAGE:-clamav/clamav:1.4}
+    profiles: [scan]
+    restart: unless-stopped
+    volumes:
+      - clamavdata:/var/lib/clamav
+    networks: [backend, frontend]
+
   api:
     build:
       context: ${BACKEND_DIR:-../Procurement-Backend}
@@ -86,6 +96,13 @@ services:
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
       CORS_ORIGIN: ${PUBLIC_URL}
       SSO_MOCK: ${SSO_MOCK:-false}
+      # off: khong gui, khong nhan thu. mock: gia lap de demo. ews: chua lam, cho ITD.
+      MAIL_MODE: ${MAIL_MODE:-off}
+      MAIL_ADDRESS: ${MAIL_ADDRESS:-}
+      REVIEW_APP_URL: ${PUBLIC_URL}
+      REVIEW_HOLIDAYS: ${REVIEW_HOLIDAYS:-}
+      CLAMAV_HOST: ${CLAMAV_HOST:-}
+      CLAMAV_PORT: ${CLAMAV_PORT:-3310}
     networks: [backend, frontend]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -140,3 +157,4 @@ volumes:
   pgdata:
   redisdata:
   rustfsdata:
+  clamavdata:
