@@ -99,6 +99,8 @@ services:
       # off: khong gui, khong nhan thu. mock: gia lap de demo. ews: chua lam, cho ITD.
       MAIL_MODE: ${MAIL_MODE:-off}
       MAIL_ADDRESS: ${MAIL_ADDRESS:-}
+      # Ma hoa mat khau hop thu luu trong DB (trang Quan tri > Ket noi email)
+      MAIL_SECRET_KEY: ${MAIL_SECRET_KEY:-}
       REVIEW_APP_URL: ${PUBLIC_URL}
       REVIEW_HOLIDAYS: ${REVIEW_HOLIDAYS:-}
       CLAMAV_HOST: ${CLAMAV_HOST:-}
