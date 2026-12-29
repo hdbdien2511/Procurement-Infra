@@ -105,6 +105,10 @@ services:
       REVIEW_HOLIDAYS: ${REVIEW_HOLIDAYS:-}
       CLAMAV_HOST: ${CLAMAV_HOST:-}
       CLAMAV_PORT: ${CLAMAV_PORT:-3310}
+      DEPLOY_STATE_DIR: /deploy
+    # Chỉ trao đổi file với trình triển khai; không mount Docker socket.
+    volumes:
+      - ${DEPLOY_DIR:-./deploy-state}:/deploy
     networks: [backend, frontend]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]

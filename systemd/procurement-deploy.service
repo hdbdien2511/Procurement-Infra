@@ -1,0 +1,11 @@
+# Sửa User và đường dẫn theo tài khoản deploy ITD cấp (phải thuộc nhóm docker).
+[Unit]
+Description=eProcurement deploy agent
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+User=CHANGE_ME_DEPLOY_USER
+WorkingDirectory=/opt/procurement/Procurement-Infra
+ExecStart=/usr/bin/python3 scripts/deploy-agent.py
+TimeoutStartSec=3600

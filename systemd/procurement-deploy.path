@@ -1,0 +1,8 @@
+[Unit]
+Description=Run deploy agent when the app writes a request
+
+[Path]
+PathExists=/opt/procurement/Procurement-Infra/deploy-state/request.json
+
+[Install]
+WantedBy=multi-user.target

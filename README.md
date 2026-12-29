@@ -262,3 +262,24 @@ Giới hạn cần biết:
 - cAdvisor chạy `privileged`, Alloy đọc `docker.sock`: cần ITD/ATTT đồng ý.
 - Một VM chỉ chạy một bộ giám sát. Nếu Dev và Prod chung VM thì cần chỉnh thêm.
 - VM không ra Internet: thêm các image trong `docker-compose.monitoring.yml` vào gói `docker save` (mục 8).
+
+## 15. Triển khai từ giao diện (chỉ SUPER_ADMIN)
+
+Trang **Hệ thống > Phiên bản và triển khai** ghi yêu cầu vào `deploy-state/request.json`. `scripts/deploy-agent.py` chạy trên VM (ngoài container) đọc yêu cầu, rồi: sao lưu DB, lấy mã theo tag, build, chạy migration, khởi động, kiểm tra `/health`, lỗi thì quay lại bản trước. Migration đã chạy **không** tự hoàn tác, nên migration phải tương thích ngược.
+
+Điều kiện: VM ra được GitHub; `Procurement-Backend`, `Procurement-Frontend` là `git clone` đặt cạnh thư mục Infra; phiên bản là tag `vX.Y.Z-rc.N` hoặc `vX.Y.Z` đã **push** ở cả hai repo. Thư mục Infra không tự cập nhật.
+
+Cài một lần (cần ITD đồng ý):
+```bash
+cd /opt/procurement/Procurement-Infra
+mkdir -p deploy-state
+sudo chown 1000:"$(id -gn)" deploy-state && sudo chmod 2775 deploy-state   # 1000 = user node trong container api
+# .env: DEPLOY_ENV, DEPLOY_DIR
+sudo cp systemd/procurement-deploy.* /etc/systemd/system/   # sửa User= trong file .service
+sudo systemctl daemon-reload
+sudo systemctl enable --now procurement-deploy.path procurement-deploy.timer
+docker compose up -d api
+```
+Xem log trình chạy: `journalctl -u procurement-deploy`. Kiểm thử: `python3 -m unittest discover test`.
+
+Lưu ý an toàn: ai đẩy được tag lên hai repo thì đưa được mã vào VM. Giữ tài khoản GitHub bật xác thực 2 lớp; chỉ bật tự động cập nhật trên Dev.

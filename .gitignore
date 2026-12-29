@@ -1,5 +1,7 @@
 .env
 backups/
+deploy-state/
+__pycache__/
 certs/
 data/
 monitoring/textfile/*.prom
