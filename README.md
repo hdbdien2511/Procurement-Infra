@@ -150,7 +150,7 @@ Danh sách: container `healthy`, không restart liên tục, migration xong, đ�
 
 Trên máy có mạng, kéo image rồi đóng gói:
 ```bash
-docker pull postgres:16-alpine redis:7-alpine nginx:1.27-alpine node:22-slim rustfs/rustfs:1.1.0
+for i in postgres:16-alpine redis:7-alpine nginx:1.27-alpine node:22-slim rustfs/rustfs:1.1.0; do docker pull "$i"; done
 docker save -o base-images.tar postgres:16-alpine redis:7-alpine nginx:1.27-alpine node:22-slim rustfs/rustfs:1.1.0
 scp base-images.tar <user>@<host>:/opt/procurement/releases/
 ```
