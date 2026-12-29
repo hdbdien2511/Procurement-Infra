@@ -91,7 +91,7 @@ docker compose ps
 
 ### 6.1 Migration và dữ liệu giả
 ```bash
-set -a; . ./.env; set +a
+. scripts/load-env.sh
 docker compose exec api sh -c "$MIGRATE_CMD"
 ```
 Mỗi file migration mới phải được chạy thủ công trên từng môi trường (xem bảng theo dõi trong `deploy-workflow.md`). Runner ghi lịch sử vào bảng `schema_migrations`, chạy lại không áp dụng trùng.
@@ -220,7 +220,7 @@ Làm tay, chuẩn bị một lần:
 ```bash
 # 1. Điền các biến "Giám sát" trong .env (xem .env.example)
 # 2. Tạo tài khoản DB chỉ đọc số liệu và bật ghi truy vấn chậm hơn 1 giây (không cần khởi động lại DB)
-set -a; . ./.env; set +a
+. scripts/load-env.sh
 docker compose exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
   -c "CREATE ROLE monitor LOGIN PASSWORD '<PG_MONITOR_PASSWORD>'" \
   -c "GRANT pg_monitor TO monitor" \

@@ -2,7 +2,7 @@
 # Sao lưu volume RustFS. Chép khi đang chạy: tệp ghi dở có thể không nhất quán.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-set -a; . ./.env; set +a
+. scripts/load-env.sh
 . scripts/lib-metrics.sh
 mkdir -p backups
 name="files-$(date +%Y%m%d-%H%M%S).tar.gz"

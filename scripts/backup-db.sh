@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-set -a; . ./.env; set +a
+. scripts/load-env.sh
 . scripts/lib-metrics.sh
 mkdir -p backups
 out="backups/${POSTGRES_DB}-$(date +%Y%m%d-%H%M%S).sql.gz"

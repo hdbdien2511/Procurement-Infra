@@ -2,7 +2,7 @@
 # MON-02: ghi trạng thái, healthcheck, số lần khởi động lại của từng container. Chạy mỗi phút bằng cron.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-set -a; . ./.env; set +a
+. scripts/load-env.sh
 . scripts/lib-metrics.sh
 project="${COMPOSE_PROJECT_NAME:-procurement-dev}"
 ids="$(docker ps -aq --filter "label=com.docker.compose.project=$project")"
