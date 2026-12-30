@@ -23,6 +23,8 @@ fi
 bridge=$(ip -4 -o addr show docker0 | awk '{split($4, a, "/"); print a[1]}')
 [ -n "$bridge" ] || { echo "Không tìm thấy card docker0" >&2; exit 1; }
 put NODE_EXPORTER_LISTEN "$bridge:9100"
+# Để mọi lệnh "docker compose" và trình deploy sau này vẫn nạp bộ giám sát.
+put COMPOSE_FILE docker-compose.yml:docker-compose.monitoring.yml
 
 # Tài khoản DB chỉ đọc số liệu
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -v u="$user" -v p="$pass" \

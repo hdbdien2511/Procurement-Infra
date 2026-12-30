@@ -30,6 +30,9 @@ CONF = read_env()
 STATE_DIR = (INFRA / CONF.get("DEPLOY_DIR", "deploy-state")).resolve()
 ENV_NAME = CONF.get("DEPLOY_ENV", "dev")
 COMPOSE = ["docker", "compose", "-f", "docker-compose.yml"] + (["-f", "docker-compose.prod.yml"] if ENV_NAME == "prod" else [])
+# Đã bật giám sát thì deploy phải nạp kèm, nếu không api mất PROMETHEUS_URL.
+if "docker-compose.monitoring.yml" in CONF.get("COMPOSE_FILE", ""):
+    COMPOSE += ["-f", "docker-compose.monitoring.yml"]
 
 
 def now():

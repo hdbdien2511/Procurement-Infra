@@ -217,7 +217,7 @@ Nginx hiện nghe cổng 80. Khi ITD cấp chứng chỉ CA nội bộ: đặt `
 
 Prometheus + Alertmanager + Loki + Alloy, chạy chồng lên compose chính. **Chưa chạy lần nào**; ngưỡng là đề xuất. Hỏi ITD trước: nếu đã có hệ thống giám sát dùng chung thì nối VM vào đó thay vì bật bộ này.
 
-Cách nhanh trên Dev (làm bước 1, 2 và phần chạy bên dưới; chạy lại được):
+Cách nhanh trên Dev (làm bước 1, 2 và phần chạy bên dưới; chạy lại được). Script ghi `COMPOSE_FILE` vào `.env` để các lệnh `docker compose` và trình deploy (mục 15) sau này không làm mất bộ giám sát; làm tay thì tự thêm dòng `COMPOSE_FILE=docker-compose.yml:docker-compose.monitoring.yml`:
 ```bash
 bash scripts/enable-monitoring.sh
 ```
