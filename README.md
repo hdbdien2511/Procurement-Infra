@@ -292,7 +292,7 @@ Lưu ý an toàn: ai đẩy được tag lên hai repo thì đưa được mã v
 
 ## 16. Tab Roadmap (chỉ SUPER_ADMIN)
 
-Màn `Hệ thống > Roadmap` đọc bảng việc (mục 6) trong `roadmap.md`. Tệp là tài liệu nội bộ, không nằm trong kho mã: chép tay lên VM.
+Màn `Hệ thống > Roadmap` đọc bảng việc (mục 6) trong `roadmap.md`. Tệp là tài liệu nội bộ, không nằm trong kho mã. Cách thường dùng: bấm `Tải tệp roadmap.md` trên màn đó (cần migration 043). Cách khác: chép tay lên VM như dưới; bản nào mới hơn thì màn hình dùng.
 
 ```bash
 # Máy trạm
