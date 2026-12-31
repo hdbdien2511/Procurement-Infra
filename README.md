@@ -289,3 +289,17 @@ docker compose up -d api
 Xem log trình chạy: `journalctl -u procurement-deploy`. Kiểm thử: `python3 -m unittest discover test`.
 
 Lưu ý an toàn: ai đẩy được tag lên hai repo thì đưa được mã vào VM. Giữ tài khoản GitHub bật xác thực 2 lớp; chỉ bật tự động cập nhật trên Dev.
+
+## 16. Tab Roadmap (chỉ SUPER_ADMIN)
+
+Màn `Hệ thống > Roadmap` đọc bảng việc (mục 6) trong `roadmap.md`. Tệp là tài liệu nội bộ, không nằm trong kho mã: chép tay lên VM.
+
+```bash
+# Máy trạm
+scp docs/03-san-pham/roadmap.md <user>@<vm>:/opt/<app>/<infra>/roadmap/roadmap.md
+```
+
+- Thư mục mặc định `./roadmap` cạnh `docker-compose.yml`; đổi bằng `ROADMAP_DIR` trong `.env`. Tạo thư mục trước khi `up` để Docker không tạo bằng quyền root.
+- Gắn chỉ đọc. Chép đè tệp là màn hình nhận bản mới, không cần khởi động lại.
+- Tệp phải đọc được bởi người dùng `node` trong container (`chmod 644`).
+- Cần migration `042_roadmap_marks.sql`.

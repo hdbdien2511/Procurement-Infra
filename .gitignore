@@ -1,6 +1,8 @@
 .env
 backups/
 deploy-state/
+# Bản roadmap nội bộ chép lên VM, không đưa lên GitHub.
+roadmap/
 __pycache__/
 certs/
 data/

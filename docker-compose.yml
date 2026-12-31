@@ -106,9 +106,12 @@ services:
       CLAMAV_HOST: ${CLAMAV_HOST:-}
       CLAMAV_PORT: ${CLAMAV_PORT:-3310}
       DEPLOY_STATE_DIR: /deploy
+      # Tab Roadmap của quản trị hệ thống (README mục 16).
+      ROADMAP_FILE: /roadmap/roadmap.md
     # Chỉ trao đổi file với trình triển khai; không mount Docker socket.
     volumes:
       - ${DEPLOY_DIR:-./deploy-state}:/deploy
+      - ${ROADMAP_DIR:-./roadmap}:/roadmap:ro
     networks: [backend, frontend]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
