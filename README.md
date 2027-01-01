@@ -2,8 +2,8 @@
 
 Bộ này chạy toàn bộ hệ thống eProcurement HSC trên một máy chủ ảo (VM) Ubuntu 26.04 do ITD cấp, bằng Docker Engine + Compose plugin. Không dùng Docker Desktop.
 
-> **Trạng thái:** Backend (Node.js, JavaScript) và Frontend (ReactJS, JavaScript) đã có mã cho đăng nhập và quản lý ngân sách (M0 tối thiểu + M1). Công cụ migration là runner SQL tự viết (`node src/migrate.js`).
-> **Chưa kiểm thử:** toàn bộ mã và các file Docker này chưa từng được build hay chạy (máy phát triển không có Node/Docker). Lần build đầu trên VM Dev có thể gặp lỗi biên dịch hoặc cấu hình cần sửa nhỏ. Hãy gửi lại log nếu có lỗi.
+> **Trạng thái:** Backend (Node.js) và Frontend (ReactJS) đã có mã cho đăng nhập, ngân sách, nhà cung cấp, rà soát hồ sơ và hợp đồng. Công cụ migration là runner SQL tự viết (`node src/migrate.js`).
+> **Chưa xác nhận trên VM:** chưa có ghi nhận bộ Docker này đã build và chạy trên VM Dev. Lần build đầu có thể cần sửa nhỏ, hãy gửi lại log nếu lỗi.
 
 ## 1. Kiến trúc
 
@@ -31,8 +31,8 @@ Ba repo phải nằm cạnh nhau (Dockerfile dùng đường dẫn `../Procureme
 ```
 
 **Cấu trúc mã khớp với Dockerfile:**
-- Backend: chạy trực tiếp `node src/server.js` (không có bước build), cổng 8080, `GET /health`. Chưa có `package-lock.json` nên Dockerfile dùng `npm install`; nên tạo lock file khi có Node để build lặp lại được.
-- Frontend: workspace npm ở gốc, `apps/user` và `apps/admin` (Vite). Base path đọc từ `VITE_BASE_PATH` (admin chạy dưới `/admin/`, hiện chỉ là trang giữ chỗ).
+- Backend: chạy trực tiếp `node src/server.js` (không có bước build), cổng 8080, `GET /health`. Có `package-lock.json` thì Dockerfile cài bằng `npm ci --omit=dev`, build lặp lại được.
+- Frontend: workspace npm ở gốc, `apps/user` và `apps/admin` (Vite). `package-lock.json` ở gốc, Dockerfile cài bằng `npm ci`. Base path đọc từ `VITE_BASE_PATH` (admin chạy dưới `/admin/`, hiện chỉ là trang giữ chỗ).
 
 ## 3. Việc cần làm với ITD trước (xem thêm `.claude/skills/deploy-workflow.md`)
 
@@ -138,7 +138,9 @@ docker compose exec -e ALLOW_SEED=true api node src/seed.js --demo
 Luồng thử nhanh: tạo một người đề nghị và một trưởng đơn vị của cùng Phòng ban, lập phiếu, duyệt qua Trưởng đơn vị rồi FAD, sau đó FAD Áp dụng chính thức.
 
 ### 6.2 Kho tệp RustFS (tương thích S3, thay MinIO)
-- Backend hiện chưa dùng kho tệp. Khi nối, dùng S3 SDK chuẩn với các biến `S3_*` và để Backend tự tạo bucket `${S3_BUCKET}` khi khởi động. Nên cấp khóa riêng quyền hẹp cho Backend thay cho khóa gốc.
+- Backend lưu tệp rà soát hồ sơ và bản ký ngân sách vào RustFS (`src/shared/storage.js`, tự ký AWS Signature V4, không dùng SDK). Bucket `${S3_BUCKET}` được tạo ở lần ghi tệp đầu tiên, không phải lúc khởi động. Không đặt `S3_ENDPOINT` thì tệp ghi vào thư mục `FILE_DIR` (mặc định `./var/files`); trong compose biến này đã trỏ tới RustFS.
+- Compose đang cấp cho Backend khóa gốc của RustFS. Nên cấp khóa riêng quyền hẹp.
+- Sao lưu tệp: `bash scripts/backup-files.sh`.
 - Console web đang tắt (`RUSTFS_CONSOLE_ENABLE=false`). Chỉ bật tạm khi cần, không publish cổng 9001 ra ngoài.
 - Service `rustfs-init` đổi chủ sở hữu volume sang UID 10001 trước khi RustFS khởi động.
 - Theo dõi cảnh báo bảo mật tại github.com/rustfs/rustfs/security/advisories. Bản ghim 1.1.0; khi nâng cấp, đọc release note, sao lưu dữ liệu và thử trên Dev trước.
@@ -189,6 +191,11 @@ Khôi phục: `gunzip -c backups/<file>.sql.gz | docker compose exec -T postgres
 
 Cập nhật phiên bản: giải nén tag mới (mục 5), đổi `APP_VERSION` trong `.env`, build lại `api web-user web-admin`, chạy migration, `up -d --no-deps`. Rollback: checkout tag stable trước đó và build lại; nếu bản lỗi có migration, cần script down hoặc khôi phục DB (quyết định trước khi deploy).
 
+Giới hạn đăng nhập:
+- Nginx: 10 lần/phút mỗi IP (dồn tối đa 6 lần) cho `/api/auth/login`, `sso-mock`, `password`; quá mức trả 429. Nhiều người ra chung một IP (NAT) dùng chung mức này.
+- Backend: trong `LOCK_MINUTES` (15) phút, sai 10 lần cùng IP và tên đăng nhập, hoặc 100 lần cùng IP, thì trả 429. Khóa tài khoản theo `MAX_LOGIN_ATTEMPTS` vẫn áp dụng. Bộ đếm mất khi khởi động lại `api`.
+- Backend lấy IP từ `X-Real-IP` do Nginx ghi. Nếu đặt thêm proxy hoặc cân bằng tải trước Nginx, cần cấu hình `real_ip` của Nginx, nếu không mọi người bị tính chung một IP.
+
 ## 11. HTTPS
 Nginx hiện nghe cổng 80. Khi ITD cấp chứng chỉ CA nội bộ: đặt `fullchain.pem`, `privkey.pem` vào `certs/`, mount `./certs:/etc/nginx/certs:ro` cho nginx, bỏ comment khối `server 443` trong `nginx/conf.d/default.conf` và thêm cổng 443 vào compose. Cổng `/admin/` nên giới hạn theo dải IP quản trị (dòng `allow`/`deny` đã chừa sẵn).
 
@@ -198,7 +205,7 @@ Nginx hiện nghe cổng 80. Khi ITD cấp chứng chỉ CA nội bộ: đặt `
 | :--- | :--- |
 | `api` restart liên tục | `docker compose logs api`, thường do `.env` sai hoặc DB chưa migrate |
 | 502 từ Nginx | `docker compose ps`, api/web chưa healthy |
-| Build lỗi `npm ci` | thiếu `package-lock.json` hoặc VM không ra npm registry (hỏi ITD mirror) |
+| Build lỗi `npm ci` | `package-lock.json` lệch `package.json` hoặc VM không ra npm registry (hỏi ITD mirror) |
 | `permission denied` docker | tài khoản chưa thuộc nhóm `docker` |
 | Prod lỗi bind-mount | thư mục `DATA_DIR/...` chưa tạo |
 
@@ -210,7 +217,7 @@ Nginx hiện nghe cổng 80. Khi ITD cấp chứng chỉ CA nội bộ: đặt `
 | `docker-compose.prod.yml` | Prod: volume bind vào `DATA_DIR`, mở cổng 443 |
 | `.env.example` | Mẫu biến môi trường (không commit `.env`) |
 | `docker/api.Dockerfile`, `docker/web.Dockerfile` | Build image Backend và Frontend |
-| `nginx/` | Cấu hình reverse proxy, giới hạn tốc độ đăng nhập |
+| `nginx/` | Cấu hình reverse proxy, giới hạn tốc độ đăng nhập và đổi mật khẩu |
 | `scripts/` | Sao lưu DB, giải nén bản phát hành |
 
 ## 14. Giám sát (MON-01..MON-08)
